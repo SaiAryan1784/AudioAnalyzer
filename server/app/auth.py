@@ -129,7 +129,13 @@ async def signup(
 
     return TokenResponse(
         access_token=access,
-        user=UserResponse(id=str(user.id), email=user.email, name=user.name),
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            name=user.name,
+            email_verified=user.email_verified,
+            onboarding_completed=user.onboarding_completed,
+        ),
     )
 
 
@@ -171,7 +177,13 @@ async def login(
     )
     return TokenResponse(
         access_token=access,
-        user=UserResponse(id=str(user.id), email=user.email, name=user.name),
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            name=user.name,
+            email_verified=user.email_verified,
+            onboarding_completed=user.onboarding_completed,
+        ),
     )
 
 
@@ -238,6 +250,8 @@ async def me(current_user: User = Depends(get_current_user)):
         id=str(current_user.id),
         email=current_user.email,
         name=current_user.name,
+        email_verified=current_user.email_verified,
+        onboarding_completed=current_user.onboarding_completed,
     )
 
 
@@ -317,7 +331,13 @@ async def google_auth(
     )
     return TokenResponse(
         access_token=access,
-        user=UserResponse(id=str(user.id), email=user.email, name=user.name),
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            name=user.name,
+            email_verified=user.email_verified,
+            onboarding_completed=user.onboarding_completed,
+        ),
     )
 
 

@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { completeOnboarding } from "../api";
+import { useAuth } from "../context/AuthContext";
 
 const ROLES = [
     { icon: "🎓", label: "Teacher / Educator",    fw: "rosenshine" },
@@ -32,10 +33,14 @@ export default function OnboardingModal({ onClose }) {
     const [role, setRole]     = useState(null);
     const [closing, setClosing] = useState(false);
     const navigate             = useNavigate();
+    const { setUser }          = useAuth();
 
     const dismiss = async (goToUpload = false, fw = null) => {
         setClosing(true);
-        try { await completeOnboarding(); } catch { /* non-critical */ }
+        try {
+            await completeOnboarding();
+            setUser(prev => prev ? { ...prev, onboarding_completed: true } : null);
+        } catch { /* non-critical */ }
         onClose();
         if (goToUpload && fw) navigate(`/upload?framework=${fw}`);
         else if (goToUpload) navigate("/");

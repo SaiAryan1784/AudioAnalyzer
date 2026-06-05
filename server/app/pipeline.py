@@ -8,9 +8,11 @@ Accepts a framework_id to route the LLM analysis through the correct framework p
 """
 
 import os
+import re
 import subprocess
 import uuid
 from datetime import datetime
+from difflib import SequenceMatcher
 
 import assemblyai as aai
 from sqlalchemy import update
@@ -118,6 +120,58 @@ def transcribe_and_diarize(audio_path: str, speakers_expected: int = 2) -> list[
     return segments
 
 
+# ─── Evidence timestamp reconciliation ─────────────────────────────────────────
+
+def _normalise_quote(text: str) -> str:
+    """Make LLM quotes and transcript segments comparable without punctuation noise."""
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _match_evidence_to_segment(evidence_text: str, segments: list[dict]) -> dict | None:
+    """
+    Find the transcript segment that best contains an LLM evidence quote.
+    The LLM often returns timestamp=0; this snaps evidence to real diarized starts.
+    """
+    quote = _normalise_quote(evidence_text)
+    if not quote:
+        return None
+
+    best_segment = None
+    best_score = 0.0
+
+    for seg in segments:
+        seg_text = _normalise_quote(seg.get("text", ""))
+        if not seg_text:
+            continue
+
+        if quote in seg_text or seg_text in quote:
+            score = 1.0
+        else:
+            score = SequenceMatcher(None, quote, seg_text).ratio()
+
+        if score > best_score:
+            best_score = score
+            best_segment = seg
+
+    return best_segment if best_score >= 0.42 else None
+
+
+def reconcile_evidence_timestamps(result, segments: list[dict]):
+    """
+    Replace model-supplied evidence timestamps/speakers with transcript-backed values.
+    Returns the same FullAnalysis object for convenient pipeline usage.
+    """
+    for dim in result.dimensions:
+        for ev in dim.evidence:
+            segment = _match_evidence_to_segment(ev.text, segments)
+            if segment:
+                ev.timestamp = round(float(segment["start"]), 2)
+                ev.speaker = str(segment["speaker"])
+    return result
+
+
 # ─── Job status helper ───────────────────────────────────────────────────────────
 
 async def _update_status(
@@ -158,6 +212,7 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
             # Step 2: LLM analysis with the selected framework
             await _update_status(jid, "analyzing", db)
             result = await analyze_with_retry(segments, framework)
+            result = reconcile_evidence_timestamps(result, segments)
 
             # Step 3: Persist analysis to database
             await _update_status(jid, "saving", db)

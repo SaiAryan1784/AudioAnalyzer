@@ -7,7 +7,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
     RadarChart, Radar, PolarGrid, PolarAngleAxis,
-    ResponsiveContainer,
+    ResponsiveContainer, Tooltip,
 } from "recharts";
 import { getResults } from "../api";
 
@@ -37,12 +37,22 @@ function scoreClass(score) {
     return "low";
 }
 
+function formatSpeaker(speaker) {
+    const label = String(speaker || "").trim();
+    if (!label) return "Speaker";
+    return label.toLowerCase().startsWith("speaker ") ? label : `Speaker ${label}`;
+}
+
 const FW_ICONS = {
     rosenshine: "🎓",
     sales_spin: "📞",
     interview_star: "🎯",
     meeting_effectiveness: "🤝",
     public_speaking: "🎤",
+    customer_service: "🎧",
+    podcast: "🎙",
+    language_speaking: "🌐",
+    counseling: "🧠",
 };
 
 export default function ResultsPage() {
@@ -107,7 +117,8 @@ export default function ResultsPage() {
     const overallDisplay = (analysis.overall_score * 10).toFixed(1);
     const talkPct = Math.round((analysis.teacher_talk_ratio || 0) * 100);
     const radarData = scores.map((d) => ({
-        dim: d.dimension_name.split(" ").slice(0, 2).join(" "),
+        dim: `D${d.dimension_number}`,
+        name: d.dimension_name,
         score: parseFloat((d.score * 10).toFixed(1)),
         fullMark: 10,
     }));
@@ -142,11 +153,19 @@ export default function ResultsPage() {
                 {/* Radar chart */}
                 <div className="rss-radar">
                     <ResponsiveContainer width="100%" height={190}>
-                        <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
+                        <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="64%">
                             <PolarGrid stroke="var(--border)" />
                             <PolarAngleAxis
                                 dataKey="dim"
-                                tick={{ fill: "var(--text-muted)", fontSize: 10 }}
+                                tick={{ fill: "var(--text-2)", fontSize: 11 }}
+                            />
+                            <Tooltip
+                                formatter={(value, _, props) => [`${value}/10`, props.payload.name]}
+                                contentStyle={{
+                                    background: "var(--surface-2)",
+                                    border: "1px solid var(--border)",
+                                    borderRadius: "8px",
+                                }}
                             />
                             <Radar
                                 dataKey="score"
@@ -238,23 +257,14 @@ export default function ResultsPage() {
                                             <div key={i} className="evidence-item" style={{ cursor: "default" }}>
                                                 <div className="ts-badge">{formatTimestamp(ev.timestamp)}</div>
                                                 <div className="evidence-content" style={{ flex: 1 }}>
-                                                    <span className="evidence-speaker">Speaker {ev.speaker}</span>
+                                                    <span className="evidence-speaker">{formatSpeaker(ev.speaker)}</span>
                                                     <span className="evidence-quote">"{ev.text}"</span>
                                                     {ev.note && <span className="evidence-note">{ev.note}</span>}
                                                 </div>
                                                 <button
                                                     onClick={() => copyEvidence(key, ev.timestamp, ev.text)}
                                                     title="Copy to clipboard"
-                                                    style={{
-                                                        flexShrink: 0,
-                                                        background: "none",
-                                                        border: "none",
-                                                        cursor: "pointer",
-                                                        color: copied ? "var(--primary)" : "var(--text-muted)",
-                                                        fontSize: "0.75rem",
-                                                        padding: "2px 4px",
-                                                        transition: "color 0.2s",
-                                                    }}
+                                                    className={`copy-evidence-btn ${copied ? "copied" : ""}`}
                                                     aria-label="Copy evidence"
                                                 >
                                                     {copied ? "✓" : "⎘"}

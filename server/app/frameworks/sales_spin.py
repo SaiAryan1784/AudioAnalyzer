@@ -41,8 +41,13 @@ SCORING RULES:
 EVIDENCE REQUIREMENTS:
 - For each dimension, provide 2–4 direct quotes from the transcript with timestamps.
 - Include: exact text, timestamp (seconds), speaker label, one-sentence note explaining the relevance.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - Capture both positive and negative evidence moments where applicable.
 - For talk ratio: include the calculated percentage in the improvement suggestion.
+
+CALIBRATION ANCHORS (SPIN Selling — Rackham):
+- P3 (Implication Questions): These are the most impactful and the hardest SPIN question type. Rackham's research shows implication questions are the primary differentiator between top performers and average reps in complex sales. A single well-formed implication question ("How does that delay affect your quarterly targets?") that gets a meaningful prospect response justifies a score of 0.8+. Their absence in discovery is a critical gap — score P3 at 0.0–0.2 if no implication-type questions are asked.
+- PREMATURE COMMITMENT: If the rep pivots to solution-selling (features, pricing, case studies) before establishing Need-Payoff (P4), flag this explicitly as a SPIN methodology violation regardless of how well other dimensions scored. Include a note in P4's evidence: "Premature commitment: rep presented solution before prospect articulated the value of solving the problem."
 
 EDGE CASES:
 - Very short call (<3 min): Note call brevity. Discovery calls may score higher in P1–P2 and lower in P3–P4. Closing calls inversely.

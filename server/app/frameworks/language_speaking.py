@@ -41,6 +41,7 @@ SCORING RULES:
 
 EVIDENCE REQUIREMENTS:
 - Quote specific learner utterances (not the teacher's speech) with timestamps.
+- CRITICAL: The "text" field MUST contain the learner's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - For pronunciation (P1): note specific phonemes or words that are unclear.
 - For grammar (P3): quote the error and provide the corrected form in the note.
 - For vocabulary (P2): note both strong word choices and gaps.

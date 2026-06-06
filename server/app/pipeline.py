@@ -132,7 +132,8 @@ def _normalise_quote(text: str) -> str:
 def _match_evidence_to_segment(evidence_text: str, segments: list[dict]) -> dict | None:
     """
     Find the transcript segment that best contains an LLM evidence quote.
-    The LLM often returns timestamp=0; this snaps evidence to real diarized starts.
+    Uses multi-pass scoring: exact containment → word overlap → sequence similarity.
+    Word overlap handles paraphrased evidence better than SequenceMatcher alone.
     """
     quote = _normalise_quote(evidence_text)
     if not quote:
@@ -140,22 +141,32 @@ def _match_evidence_to_segment(evidence_text: str, segments: list[dict]) -> dict
 
     best_segment = None
     best_score = 0.0
+    quote_words = set(quote.split())
 
     for seg in segments:
         seg_text = _normalise_quote(seg.get("text", ""))
         if not seg_text:
             continue
 
+        # Pass 1: exact containment
         if quote in seg_text or seg_text in quote:
             score = 1.0
         else:
-            score = SequenceMatcher(None, quote, seg_text).ratio()
+            # Pass 2: word overlap ratio (handles paraphrased evidence)
+            seg_words = set(seg_text.split())
+            overlap = (
+                len(quote_words & seg_words) / max(len(quote_words), len(seg_words))
+                if quote_words and seg_words else 0.0
+            )
+            # Pass 3: sequence similarity
+            seq = SequenceMatcher(None, quote, seg_text).ratio()
+            score = max(overlap, seq)
 
         if score > best_score:
             best_score = score
             best_segment = seg
 
-    return best_segment if best_score >= 0.42 else None
+    return best_segment if best_score >= 0.35 else None
 
 
 def reconcile_evidence_timestamps(result, segments: list[dict]):

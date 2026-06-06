@@ -37,7 +37,9 @@ SCORING RULES:
 
 EVIDENCE REQUIREMENTS:
 - For each dimension, provide 2–3 direct quotes with timestamps, speaker label, and a one-sentence explanation.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - Capture both positive execution and gaps where applicable.
+- For P4 (Resolution Effectiveness): First Call Resolution (FCR) is the primary signal. Flag explicit customer confirmation statements — "that's all I needed", "that resolves it", "that's exactly what I was looking for", "perfect, thank you" — as strong FCR indicators. The absence of any such confirmation before call close is a P4 gap. If the agent sets clear expectations for resolution ("you'll receive a replacement within 3–5 days") but the customer doesn't explicitly confirm, note this as partial FCR.
 
 OUTPUT: Return ONLY valid JSON.
 {

@@ -106,7 +106,7 @@ export default function ResultsPage() {
             <div className="results-error">
                 <h2>⚠ Could not load results</h2>
                 <p>{error}</p>
-                <button className="btn-primary" onClick={() => navigate("/")}>Back to home</button>
+                <button className="btn-primary" onClick={() => navigate("/dashboard")}>Back to home</button>
             </div>
         );
     }
@@ -127,7 +127,7 @@ export default function ResultsPage() {
         <div className="results-page">
             {/* ── Top nav bar ─────────────────────────────────────────── */}
             <div className="results-topbar">
-                <Link to="/" className="back-btn">← Back</Link>
+                <Link to="/dashboard" className="back-btn">← Back</Link>
                 <div className="results-meta">
                     <span>{FW_ICONS[analysis.framework_id] || "📊"}</span>
                     <span className="results-framework-name">{analysis.framework_name}</span>

@@ -50,10 +50,12 @@ SCORING RULES:
 
 EVIDENCE REQUIREMENTS:
 - Quote 2–4 specific moments per dimension from the transcript, with timestamps.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - For P1 (Opening Hook): evaluate ONLY the first 60 seconds — quote the exact opening lines.
 - For P8 (Closing): evaluate ONLY the final 60 seconds — quote the exact closing lines.
 - For P4: report filler word instances but don't quote all of them — sample 2–3 and report the total count + per-minute rate as a note.
 - For P7 (Key Message): quote the 1–2 moments where the main message is stated most clearly. Also note if it was never clearly restated.
+- For P7 and P8: Optionally evaluate against Monroe's Motivated Sequence (Attention → Need → Satisfaction → Visualization → Action). A strong close that follows this sequence is a 0.9+ signal. Note if the speaker's structure maps to this sequence, even partially.
 
 EDGE CASES:
 - Rehearsal/practice recording (no real audience): Note this context. Score P5 based on audience-referencing language, even without real audience present.

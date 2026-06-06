@@ -47,8 +47,10 @@ SCORING RULES:
 EVIDENCE REQUIREMENTS:
 - For each dimension, quote 2–4 specific moments with timestamps.
 - Include: exact text, timestamp (seconds), speaker label, brief note on why this is evidence.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - For P4 (Action Items): quote every action item mentioned (or lack thereof) — these are critical.
-- For P2 (Participation Balance): include a speaker participation breakdown note in the improvement suggestion.
+- For P2 (Participation Balance): estimate each speaker's word count from their transcript segments as a proxy for talk time. Calculate approximate percentage contribution for each speaker and include this breakdown in the improvement suggestion. This approach is more consistent than estimating duration.
+- For P3 (Decision Clarity): explicitly flag the presence or absence of verbal confirmation signals — "so we've decided...", "the decision is...", "we've agreed that...", "action item:", "going forward we will...". The absence of these phrases after a substantive discussion is a P3 red flag.
 
 EDGE CASES:
 - Status update meetings (no decisions expected): Lower expectations for P3/P4; adjust summary context accordingly. These meetings should score higher on P5/P6.

@@ -42,7 +42,12 @@ SCORING RULES:
 EVIDENCE REQUIREMENTS:
 - Quote the THERAPIST's responses only (not the client's disclosures).
 - For each dimension, provide 2–3 therapist utterances with timestamps and notes explaining the clinical significance.
+- CRITICAL: The "text" field MUST contain the therapist's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - Frame negative evidence as 'missed opportunities' rather than errors.
+
+CALIBRATION ANCHORS (evidence-based frameworks):
+- P1 (Therapeutic Alliance): Score against Rogers' Core Conditions — Unconditional Positive Regard (UPR), Empathy, and Congruence. 0.9+ requires evidence of all three. 0.7 requires consistent UPR and empathy. Below 0.5 means one or more conditions are notably absent. Quote specific therapist utterances that demonstrate each condition.
+- P3 (Empathic Accuracy): Apply Carkhuff's Empathy Scale levels as scoring anchors. Level 1 (0.0–0.2): Therapist ignores or misses the emotional content entirely. Level 2 (0.3–0.4): Therapist acknowledges emotion but does not reflect it accurately. Level 3 (0.5–0.65): Therapist reflects basic feeling accurately. Level 4 (0.7–0.85): Therapist reflects feeling and meaning beyond what was explicitly stated. Level 5 (0.9–1.0): Therapist adds emotional depth and nuance — the client feels more understood than they expected.
 
 IMPORTANT: The output summary and improvement suggestions must focus exclusively on therapist technique and clinical skill — not on the client's issues, diagnosis, or personal content.
 

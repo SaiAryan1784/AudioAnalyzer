@@ -38,14 +38,14 @@ export default function UploadPage() {
     const inputRef = useRef(null);
 
     useEffect(() => {
-        if (!searchParams.get("framework")) { navigate("/"); return; }
+        if (!searchParams.get("framework")) { navigate("/dashboard"); return; }
         getFrameworks()
             .then((fws) => {
                 const fw = fws.find((f) => f.id === frameworkId);
-                if (!fw) { navigate("/"); return; }
+                if (!fw) { navigate("/dashboard"); return; }
                 setFramework(fw);
             })
-            .catch(() => navigate("/"));
+            .catch(() => navigate("/dashboard"));
     }, [frameworkId, navigate, searchParams]);
 
     const handleFile = useCallback((f) => {

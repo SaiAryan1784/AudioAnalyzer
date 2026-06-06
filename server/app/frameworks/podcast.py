@@ -37,6 +37,7 @@ SCORING RULES:
 
 EVIDENCE REQUIREMENTS:
 - For each dimension, provide 2–3 direct quotes with timestamps, speaker label, and a one-sentence explanation.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - For P5 (fillers), quote specific filler-heavy passages as evidence.
 
 OUTPUT: Return ONLY valid JSON.

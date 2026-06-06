@@ -34,6 +34,7 @@ export default function Layout() {
     };
 
     const isAuthPage = ["/login", "/signup"].includes(location.pathname);
+    const isFullWidthPage = location.pathname === "/" || isAuthPage;
 
     return (
         <div className="app-layout">
@@ -48,7 +49,7 @@ export default function Layout() {
                         <div className="nav-links">
                             {showAuthNav ? (
                                 <>
-                                    <Link to="/" className="nav-link">
+                                    <Link to="/dashboard" className="nav-link">
                                         Analyze
                                     </Link>
                                     <Link to="/history" className="nav-link">
@@ -85,7 +86,7 @@ export default function Layout() {
                 </nav>
             )}
 
-            <main className={isAuthPage ? "" : "main-content"}>
+            <main className={isFullWidthPage ? "" : "main-content"}>
                 <Outlet />
             </main>
 

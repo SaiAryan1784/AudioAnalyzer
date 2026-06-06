@@ -12,6 +12,7 @@ import SignupPage from "./pages/SignupPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import LandingPage from "./pages/LandingPage";
 import HomePage from "./pages/HomePage";
 import UploadPage from "./pages/UploadPage";
 import ProcessingPage from "./pages/ProcessingPage";
@@ -34,8 +35,11 @@ export default function App() {
               <Route path="/reset-password"  element={<ResetPasswordPage />} />
               <Route path="/verify-email"    element={<VerifyEmailPage />} />
 
+              {/* Public landing page */}
+              <Route path="/" element={<LandingPage />} />
+
               {/* Protected routes */}
-              <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+              <Route path="/dashboard" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
               <Route path="/upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
               <Route path="/processing/:jobId" element={<ProtectedRoute><ProcessingPage /></ProtectedRoute>} />
               <Route path="/results/:jobId" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />

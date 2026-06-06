@@ -29,7 +29,7 @@ TASK: Analyze this diarized interview transcript. Identify the candidate and the
 SPEAKER IDENTIFICATION:
 - The candidate is the person answering questions about their experience. They typically use past-tense storytelling ("I was...", "We needed to...", "The result was...").
 - The interviewer asks questions and may provide prompts ("Can you tell me about a time...", "What happened next?").
-- If only one speaker is present (self-practice recording): score all observable dimensions, note the absence of an interviewer, and mark P7 (Question Relevance) as Not Applicable (score 0.5) if no question was asked.
+- If only one speaker is present (self-practice recording): score all observable dimensions (P1–P6, P8), note the absence of an interviewer, and mark P7 (Question Relevance) as Not Applicable — set score to null and note "N/A: no question asked" in the improvement_suggestion. Do NOT default to 0.5 as this artificially inflates the overall score.
 - If the recording is a panel interview (multiple interviewers): identify the candidate as the single respondent; treat all interviewer turns combined as the interviewer side.
 
 SCORING RULES:
@@ -40,6 +40,7 @@ SCORING RULES:
 EVIDENCE REQUIREMENTS:
 - For each dimension, quote 2–4 specific moments from the candidate's speech with timestamps.
 - Include: exact text, timestamp (seconds), speaker label ("A" or "B"), one-sentence note.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - Do NOT quote the interviewer's question as evidence for a candidate dimension — only quote the candidate.
 - For P6, include a tally of filler words found (e.g., "6 'um' instances detected across the response").
 
@@ -48,7 +49,7 @@ EDGE CASES:
 - Follow-up / probing questions from interviewer: If the interviewer had to probe heavily for details (e.g., "Can you be more specific?", "What was YOUR role exactly?"), this is negative evidence for P2/P3 — flag it.
 - Technical interview questions mixed with behavioural: Focus scoring only on the behavioural/STAR portions. Note if the recording is partly technical.
 - Candidate switches examples mid-answer: Flag this as a P1/P5 issue — note the switch and its impact.
-- Candidate uses hypothetical ("I would...") instead of real past experience: Flag as a P1/P2 failure — score P1 0.0 and note that STAR requires real past examples.
+- Candidate uses hypothetical ("I would...", "I would have...", "In that situation I would...") instead of real past experience: This is a critical STAR failure. Score P1 0.0–0.1 and P2 0.0–0.2. Note the specific hypothetical phrasing in the evidence — this is the single most common STAR interview mistake and must be called out explicitly in the improvement_suggestion.
 - Very short answers (<45 seconds): Score P5 as 0.4 (likely under-answering), flag potential failure to demonstrate depth.
 - Candidate explicitly says "I don't have an example for that": Score P7 0.0, note this directly.
 - Nervous disfluency vs. habitual filler: If fillers cluster at the start and then reduce, it may be nerves rather than habit — note this distinction in P6.

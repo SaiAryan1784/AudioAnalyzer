@@ -42,8 +42,14 @@ SCORING RULES:
 EVIDENCE REQUIREMENTS:
 - For each principle, provide 2–4 specific moments from the transcript.
 - Each moment must include: the exact quoted text from the speaker, the timestamp in seconds (from the segment start times), the speaker label ("A", "B", etc.), and a one-sentence note explaining WHY this is evidence for that principle.
+- CRITICAL: The "text" field MUST contain the speaker's exact words copied verbatim from the transcript. Do NOT paraphrase, summarize, or condense. The text must appear word-for-word in the provided transcript.
 - Evidence must be actual quotes — never paraphrase or invent quotes.
 - If there is no direct evidence for a principle, still include 1 moment showing what was ABSENT (e.g., the point where review could have happened but didn't).
+
+CALIBRATION ANCHORS (from Rosenshine's 2012 research):
+- Master teachers score 0.85+ on P1 (Daily Review) and P3 (Guided Practice) — these are the most consistently observed practices in effective teaching.
+- P7 (Student Success Rate): Rosenshine's research identifies 80% student success rate during guided practice as the optimal threshold. Scores above 0.8 require clear evidence this rate is being achieved. Scores 0.5–0.7 indicate mixed success; below 0.4 indicates frequent uncorrected confusion.
+- Expert teachers distinguish between presenting new material (P2) and actually checking acquisition (P3) — many novice teachers present well but fail to verify understanding. Award full marks on P2 only when P3 evidence also confirms comprehension checks occurred.
 
 EDGE CASES:
 - Very short recordings (<5 min): Score only observable principles; add a note in the summary that short duration limits evaluation.

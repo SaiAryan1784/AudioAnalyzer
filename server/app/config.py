@@ -53,6 +53,7 @@ class Settings:
         "http://localhost:5173",
         "http://localhost:3000",
         "https://audio-analyzer-beta.vercel.app",
+        "https://audioanalyzer.saiaryan.in",
     ]
 
 

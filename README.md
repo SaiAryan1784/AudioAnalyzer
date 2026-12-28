@@ -108,11 +108,14 @@ uvicorn app.main:app --reload
 # API running at http://localhost:8000
 ```
 
-Run the backend tests (no API keys needed):
+### Tests
+
+The API and migration tests need a running PostgreSQL server; they create and drop their own scratch databases. No API keys are needed.
 
 ```bash
+cd server
 pip install -r requirements-dev.txt
-pytest
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest
 ```
 
 ### Frontend
@@ -203,7 +206,7 @@ AudioAnalyzer/
 
 ## Auth
 
-- Email/password with email verification
+- Email/password with email verification (required before uploading)
 - Google Sign-In (OAuth2)
 - JWT access tokens (15 min) + refresh tokens (7 days)
 - Password reset via email (Resend)

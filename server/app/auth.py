@@ -11,6 +11,7 @@ Endpoints:
     POST /auth/forgot-password — Request password reset email
     POST /auth/reset-password  — Confirm token + set new password
     GET  /auth/verify-email    — Confirm email verification token
+    POST /auth/resend-verification — Send a new verification link
     POST /auth/complete-onboarding — Mark onboarding as done
 """
 
@@ -26,7 +27,7 @@ from google.oauth2 import id_token as google_id_token
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -79,6 +80,13 @@ async def get_current_user(
     if user is None:
         raise HTTPException(401, "User not found")
     return user
+
+
+async def get_verified_user(current_user: User = Depends(get_current_user)) -> User:
+    """For actions that cost money: throwaway addresses would get around the daily limit."""
+    if not current_user.email_verified:
+        raise HTTPException(403, "Please verify your email address before uploading a recording.")
+    return current_user
 
 
 # ─── Endpoints ───────────────────────────────────────────────────────────────────
@@ -300,9 +308,12 @@ async def google_auth(
         )
         db.add(user)
         await db.flush()
-    elif name and not user.name:
-        # Backfill name if user signed up via email originally
-        user.name = name
+    else:
+        if name and not user.name:
+            # Backfill name if user signed up via email originally
+            user.name = name
+        if id_info.get("email_verified"):
+            user.email_verified = True
 
     # Issue tokens (same as regular login)
     access = _create_token(
@@ -444,6 +455,39 @@ async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
     background_tasks_local.add_task(send_welcome_email, user.email, user.name)
 
     return {"message": "Email verified successfully."}
+
+
+@router.post("/resend-verification", status_code=202)
+async def resend_verification(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Send a fresh verification link, at most once a minute."""
+    from app.email import send_verification_email
+
+    if current_user.email_verified:
+        return {"message": "Your email is already verified."}
+
+    newest = (await db.execute(
+        select(func.max(EmailVerificationToken.created_at))
+        .where(EmailVerificationToken.user_id == current_user.id)
+    )).scalar()
+    if newest and datetime.utcnow() - newest.replace(tzinfo=None) < timedelta(minutes=1):
+        raise HTTPException(429, "Please wait a minute before asking for another email.")
+
+    raw_token, token_hash = _make_url_token()
+    db.add(EmailVerificationToken(
+        user_id=current_user.id,
+        token_hash=token_hash,
+        created_at=datetime.utcnow(),
+        expires_at=datetime.utcnow() + timedelta(hours=settings.EMAIL_VERIFY_EXPIRE_HOURS),
+    ))
+    await db.commit()
+
+    verify_url = f"{settings.FRONTEND_URL}/verify-email?token={raw_token}"
+    background_tasks.add_task(send_verification_email, current_user.email, verify_url)
+    return {"message": "Verification email sent."}
 
 
 # ─── Onboarding ───────────────────────────────────────────────────────────────────

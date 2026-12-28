@@ -7,6 +7,8 @@ immediately after transcription. Only text results are persisted to the database
 Accepts a framework_id to route the LLM analysis through the correct framework prompt.
 """
 
+import glob
+import logging
 import os
 import re
 import subprocess
@@ -15,7 +17,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 
 import assemblyai as aai
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analysis import analyze_with_retry
@@ -25,6 +27,14 @@ from app.frameworks import FRAMEWORKS
 from app.models import Analysis, DimensionScore, Job
 
 aai.settings.api_key = settings.ASSEMBLYAI_API_KEY
+logger = logging.getLogger(__name__)
+
+
+def remove_temp_audio(job_id) -> None:
+    """Remove any audio for a job that is still on disk."""
+    for path in glob.glob(f"/tmp/{job_id}_raw.*") + [f"/tmp/{job_id}.mp3"]:
+        if os.path.exists(path):
+            os.remove(path)
 
 
 # ─── ffmpeg preprocessing ───────────────────────────────────────────────────────
@@ -113,6 +123,13 @@ def transcribe_and_diarize(audio_path: str, speakers_expected: int = 2) -> list[
             "text": utterance.text,
         })
 
+    # AssemblyAI would otherwise keep the transcript; deleting it also deletes the
+    # uploaded audio. Best effort: a failure here must not lose the analysis.
+    try:
+        aai.Transcript.delete_by_id(transcript.id)
+    except Exception:
+        logger.exception("Could not delete AssemblyAI transcript %s", transcript.id)
+
     # Delete temp file — no longer needed
     if os.path.exists(audio_path):
         os.remove(audio_path)
@@ -192,7 +209,10 @@ async def _update_status(
     values = {"status": status, "updated_at": datetime.utcnow()}
     if error:
         values["error"] = error
-    await db.execute(update(Job).where(Job.id == job_id).values(**values))
+    # A job the user deleted stays deleted, whatever the pipeline does next.
+    await db.execute(
+        update(Job).where(Job.id == job_id, Job.status != "deleted").values(**values)
+    )
     await db.commit()
 
 
@@ -227,6 +247,14 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
 
             # Step 3: Persist analysis to database
             await _update_status(jid, "saving", db)
+
+            # Locked until the final commit, so a delete cannot slip in between.
+            status = (await db.execute(
+                select(Job.status).where(Job.id == jid).with_for_update()
+            )).scalar_one_or_none()
+            if status is None or status == "deleted":
+                await db.rollback()
+                return
 
             analysis = Analysis(
                 job_id=jid,

@@ -168,3 +168,14 @@ def test_cut_off_reply_says_to_try_a_shorter_recording(groq_says):
     with pytest.raises(analysis.AnalysisError, match="shorter recording"):
         score()
     assert len(sent) == 1
+
+
+@pytest.mark.parametrize("blank", ["", "   ", '""', "..."])
+def test_quotes_with_no_words_are_dropped(groq_says, blank):
+    reply = json.loads(json.dumps(SCORED))
+    reply["dimensions"][0]["evidence"].append(
+        {"text": blank, "timestamp": 0.0, "speaker": "A", "note": "Nothing observed."}
+    )
+    groq_says(completion(json.dumps(reply)))
+    evidence = score().dimensions[0].evidence
+    assert [e.text for e in evidence] == ["Yesterday we looked at fractions."]

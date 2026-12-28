@@ -61,7 +61,9 @@ APP_DB_NAME = f"aa_test_app_{uuid.uuid4().hex[:12]}"
 os.environ.update(
     DATABASE_URL=_url_for(APP_DB_NAME),
     SECRET_KEY="test-secret",
-    GROQ_API_KEY="test",
+    GROQ_API_KEY="test-key",
+    GROQ_MODEL="",
+    LANGFUSE_TRACING_ENABLED="false",
     ASSEMBLYAI_API_KEY="test",
     RESEND_API_KEY="",
     LANGFUSE_SECRET_KEY="",

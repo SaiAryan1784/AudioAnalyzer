@@ -17,7 +17,7 @@ Upload audio  →  ffmpeg compress  →  AssemblyAI transcribe + diarize
 
 1. Audio is compressed to mono MP3 @ 64 kbps via ffmpeg (ephemeral — deleted after transcription)
 2. AssemblyAI returns a diarized transcript with per-segment speaker labels and timestamps
-3. Groq (`llama-3.3-70b-versatile`) scores the transcript against the selected framework's dimensions (0.0–1.0 per dimension)
+3. Groq (`openai/gpt-oss-120b` by default, set with `GROQ_MODEL`) scores the transcript against the selected framework's dimensions (0.0–1.0 per dimension)
 4. Results are persisted to Neon (PostgreSQL) and streamed back to the frontend
 
 ---
@@ -39,7 +39,7 @@ Upload audio  →  ffmpeg compress  →  AssemblyAI transcribe + diarize
 | SQLAlchemy 2 (async) + Alembic | ORM + migrations |
 | Neon (PostgreSQL) | Managed serverless Postgres |
 | AssemblyAI | Transcription + speaker diarization |
-| Groq | LLM inference (llama-3.3-70b-versatile) |
+| Groq | LLM inference (openai/gpt-oss-120b) |
 | Langfuse | LLM observability tracing |
 | Resend | Transactional email |
 | Render | Hosting |
@@ -110,7 +110,7 @@ uvicorn app.main:app --reload
 
 ### Tests
 
-Needs a running PostgreSQL server. The tests create and drop their own scratch databases.
+The API and migration tests need a running PostgreSQL server; they create and drop their own scratch databases. No API keys are needed.
 
 ```bash
 cd server
@@ -138,6 +138,8 @@ DATABASE_URL=postgresql+asyncpg://user:pass@host/db
 
 ASSEMBLYAI_API_KEY=
 GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b       # must support strict structured outputs
+GROQ_MAX_COMPLETION_TOKENS=6000
 
 SECRET_KEY=                          # JWT signing secret
 GOOGLE_CLIENT_ID=                    # Google OAuth web client ID

@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision = '002'
-down_revision = None  # Set to previous revision ID if one exists
+down_revision = '001'
 branch_labels = None
 depends_on = None
 
@@ -21,7 +21,6 @@ def upgrade() -> None:
     inspector = sa.inspect(bind)
     
     analyses_columns = [col['name'] for col in inspector.get_columns('analyses')]
-    principle_scores_columns = [col['name'] for col in inspector.get_columns('principle_scores')]
 
     if 'framework_id' not in analyses_columns:
         op.add_column('analyses',
@@ -33,15 +32,11 @@ def upgrade() -> None:
             sa.Column('framework_name', sa.String(), nullable=True)
         )
 
-    if 'evidence_json' not in principle_scores_columns:
-        op.add_column('principle_scores',
-            sa.Column('evidence_json', postgresql.JSONB(), nullable=True)
-        )
-
-    # Migrate existing data: convert array of strings to JSONB array of simple dicts
+    # Convert legacy evidence (an array of strings) into objects, in place.
+    # Rows already holding objects are left exactly as they are.
     op.execute("""
         UPDATE principle_scores
-        SET evidence_json = (
+        SET evidence = (
             SELECT jsonb_agg(
                 jsonb_build_object(
                     'text', elem,
@@ -52,14 +47,8 @@ def upgrade() -> None:
             )
             FROM jsonb_array_elements_text(evidence) AS elem
         )
-        WHERE evidence IS NOT NULL AND jsonb_typeof(evidence) = 'array' AND jsonb_array_length(evidence) > 0
+        WHERE jsonb_typeof(evidence -> 0) = 'string'
     """)
-
-    # Drop old array column and rename new one
-    if 'evidence' in principle_scores_columns and 'evidence_json' in principle_scores_columns:
-        # We only drop the old 'evidence' if we still have it AND we successfully created evidence_json
-        op.drop_column('principle_scores', 'evidence')
-        op.alter_column('principle_scores', 'evidence_json', new_column_name='evidence')
 
 
 def downgrade() -> None:

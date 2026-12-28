@@ -12,7 +12,7 @@ from app.database import async_session
 from app.main import app, lifespan
 from app.models import Analysis, User
 from app.schemas import FullAnalysis
-from tests.conftest import load_job, make_job
+from tests.helpers import load_job, make_job
 
 SEGMENTS = [{"start": 0.0, "end": 1.0, "speaker": "A", "text": "Hello class."}]
 RESULT = FullAnalysis(
@@ -123,11 +123,13 @@ def test_startup_fails_abandoned_jobs_only(run):
         abandoned = await make_job(status="analyzing", updated_at=old)
         running = await make_job(status="analyzing")
         done = await make_job(status="complete", updated_at=old)
+        deleted = await make_job(status="deleted", updated_at=old)
         async with lifespan(app):
             pass
         assert (await load_job(abandoned.id)).status == "failed"
         assert (await load_job(running.id)).status == "analyzing"
         assert (await load_job(done.id)).status == "complete"
+        assert (await load_job(deleted.id)).status == "deleted"
 
     run(scenario)
 
@@ -149,7 +151,7 @@ def test_heartbeat_keeps_a_long_job_alive(run, slow_transcription, monkeypatch):
     run(scenario)
 
 
-def test_cancel_by_user_is_not_overwritten(run, slow_transcription):
+def test_delete_while_processing_is_not_overwritten(run, slow_transcription):
     async def scenario():
         job = await make_job()
         async with client_for(job.user_id) as client:
@@ -158,7 +160,7 @@ def test_cancel_by_user_is_not_overwritten(run, slow_transcription):
             assert (await client.delete(f"/jobs/{job.id}")).status_code == 204
             await task
         saved = await load_job(job.id)
-        assert (saved.status, saved.error) == ("failed", "Cancelled by user")
+        assert (saved.status, saved.error) == ("deleted", None)
         assert await count_analyses() == 0
 
     run(scenario)

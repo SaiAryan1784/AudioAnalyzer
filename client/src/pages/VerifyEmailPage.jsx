@@ -8,10 +8,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { verifyEmail } from "../api";
+import { useAuth } from "../context/AuthContext";
+import ResendVerification from "../components/ResendVerification";
 
 export default function VerifyEmailPage() {
     const [searchParams] = useSearchParams();
     const token = searchParams.get("token");
+    const { isAuthenticated } = useAuth();
 
     const [state, setState] = useState("idle"); // idle | verifying | success | error
     const [errorMsg, setErrorMsg] = useState("");
@@ -34,8 +37,10 @@ export default function VerifyEmailPage() {
                         We've sent a verification link to your email. Click it to activate your account and start analyzing.
                     </p>
                     <p className="text-[13px] text-[#3A4260]">
-                        Didn't receive it? Check your spam folder, or{" "}
-                        <Link to="/signup" className="text-[#E8FF47] hover:underline">sign up again</Link>.
+                        Didn't receive it? Check your spam folder.{" "}
+                        {isAuthenticated
+                            ? <ResendVerification />
+                            : <Link to="/login" className="text-[#E8FF47] hover:underline">Sign in to get a new link</Link>}
                     </p>
                     <div className="mt-8 pt-6 border-t border-white/5">
                         <Link to="/login" className="text-[14px] text-[#6B7A99] hover:text-white transition-colors">
@@ -77,10 +82,12 @@ export default function VerifyEmailPage() {
                 <div className="text-[56px] mb-4">⚠</div>
                 <h1 className="font-display font-bold text-[26px] text-white mb-3">Verification failed</h1>
                 <p className="text-[14px] text-[#FF4757] mb-6">{errorMsg || "This link is invalid or has expired."}</p>
-                <p className="text-[13px] text-[#6B7A99] mb-4">Links expire after 24 hours. You can sign up again to receive a new one.</p>
-                <Link to="/signup" className="text-[#E8FF47] font-semibold hover:underline text-[14px]">
-                    Sign up again →
-                </Link>
+                <p className="text-[13px] text-[#6B7A99] mb-4">Links expire after 24 hours.</p>
+                <div className="text-[#E8FF47] font-semibold text-[14px]">
+                    {isAuthenticated
+                        ? <ResendVerification />
+                        : <Link to="/login" className="hover:underline">Sign in to get a new link →</Link>}
+                </div>
             </>
         );
     })();

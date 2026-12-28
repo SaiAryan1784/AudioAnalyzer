@@ -10,6 +10,7 @@ import {
     ResponsiveContainer, Tooltip,
 } from "recharts";
 import { getResults } from "../api";
+import DeleteAnalysisButton from "../components/DeleteAnalysisButton";
 
 function formatDuration(s) {
     if (!s) return "0:00";
@@ -133,6 +134,7 @@ export default function ResultsPage() {
                     <span className="results-framework-name">{analysis.framework_name}</span>
                     <span className="results-separator">·</span>
                     <span className="results-duration">{formatDuration(analysis.duration_seconds)}</span>
+                    <DeleteAnalysisButton jobId={jobId} onDeleted={() => navigate("/history", { replace: true })} />
                 </div>
             </div>
 

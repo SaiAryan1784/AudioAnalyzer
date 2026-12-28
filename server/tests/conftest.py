@@ -1,40 +1,101 @@
 """
-Tests need a disposable Postgres database (the models use JSONB):
+Tests run against a real PostgreSQL server, never the app's DATABASE_URL.
 
-    TEST_DATABASE_URL=postgresql://postgres@localhost/audioanalyzer_test pytest
+    TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres pytest
 
-All tables in it are dropped and recreated. External services are never called.
+Each run creates its own scratch databases on that server and drops them afterwards.
 """
 
 import asyncio
 import os
+import subprocess
 import sys
 import uuid
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
+import psycopg2
 import pytest
 
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-if not TEST_DATABASE_URL:
-    pytest.exit("Set TEST_DATABASE_URL to a disposable Postgres database.", returncode=4)
+SERVER_DIR = Path(__file__).resolve().parents[1]
+ADMIN_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres@localhost:5432/postgres")
 
-os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ.setdefault("ASSEMBLYAI_API_KEY", "test")
-os.environ.setdefault("GROQ_API_KEY", "test")
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from app.database import async_session, engine  # noqa: E402
-from app.models import Base, Job, User  # noqa: E402
+def _url_for(name: str) -> str:
+    return urlunparse(urlparse(ADMIN_URL)._replace(path=f"/{name}"))
+
+
+def _admin(sql: str) -> None:
+    conn = psycopg2.connect(ADMIN_URL)
+    conn.autocommit = True
+    with conn.cursor() as cur:
+        cur.execute(sql)
+    conn.close()
+
+
+def alembic(url: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=SERVER_DIR, env={**os.environ, "DATABASE_URL": url},
+        capture_output=True, text=True,
+    )
+
+
+@pytest.fixture(scope="session")
+def make_database():
+    """Create empty scratch databases; all are dropped at the end of the run."""
+    names = []
+
+    def make() -> str:
+        name = f"aa_test_{uuid.uuid4().hex[:12]}"
+        _admin(f'CREATE DATABASE "{name}"')
+        names.append(name)
+        return _url_for(name)
+
+    yield make
+    for name in names:
+        _admin(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+# The app reads its settings at import time, so set them before anything imports it.
+APP_DB_NAME = f"aa_test_app_{uuid.uuid4().hex[:12]}"
+os.environ.update(
+    DATABASE_URL=_url_for(APP_DB_NAME),
+    SECRET_KEY="test-secret",
+    GROQ_API_KEY="test-key",
+    GROQ_MODEL="",
+    LANGFUSE_TRACING_ENABLED="false",
+    ASSEMBLYAI_API_KEY="test",
+    RESEND_API_KEY="",
+    LANGFUSE_SECRET_KEY="",
+    LANGFUSE_PUBLIC_KEY="",
+)
+
+
+@pytest.fixture(scope="session")
+def app_database():
+    """The app's database, built the way production builds it: by the migrations."""
+    _admin(f'CREATE DATABASE "{APP_DB_NAME}"')
+    try:
+        result = alembic(os.environ["DATABASE_URL"], "upgrade", "head")
+        assert result.returncode == 0, result.stderr
+        yield
+    finally:
+        _admin(f'DROP DATABASE "{APP_DB_NAME}" WITH (FORCE)')
 
 
 @pytest.fixture
-def run():
-    """Run a coroutine against a fresh schema, on its own event loop."""
+def run(app_database):
+    """Run a coroutine on its own event loop, against an emptied app database."""
+    from sqlalchemy import text
+
+    from app.database import engine
 
     def _run(coro_fn):
         async def main():
+            await engine.dispose(close=False)  # drop connections from another loop
             async with engine.begin() as conn:
-                await conn.run_sync(Base.metadata.drop_all)
-                await conn.run_sync(Base.metadata.create_all)
+                await conn.execute(text("TRUNCATE users CASCADE"))
             try:
                 return await coro_fn()
             finally:
@@ -43,19 +104,3 @@ def run():
         return asyncio.run(main())
 
     return _run
-
-
-async def make_job(**fields) -> Job:
-    async with async_session() as db:
-        user = User(email=f"{uuid.uuid4().hex}@example.com")
-        db.add(user)
-        await db.flush()
-        job = Job(user_id=user.id, **fields)
-        db.add(job)
-        await db.commit()
-        return job
-
-
-async def load_job(job_id) -> Job:
-    async with async_session() as db:
-        return await db.get(Job, job_id)

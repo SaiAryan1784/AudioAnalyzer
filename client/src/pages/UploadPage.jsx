@@ -7,7 +7,9 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { startAnalysis, getFrameworks } from "../api";
+import { startAnalysis, getFrameworks, getMe } from "../api";
+import { useAuth } from "../context/AuthContext";
+import ResendVerification from "../components/ResendVerification";
 
 const ACCEPTED_EXTENSIONS = ["mp3", "wav", "m4a", "webm", "ogg", "flac"];
 const ACCEPTED_ATTR        = ACCEPTED_EXTENSIONS.map((e) => `.${e}`).join(",");
@@ -36,6 +38,12 @@ export default function UploadPage() {
     const [error, setError]         = useState(null);
     const [loading, setLoading]     = useState(false);
     const inputRef = useRef(null);
+    const { user, setUser } = useAuth();
+
+    // The email may have been verified in another tab since this session started.
+    useEffect(() => {
+        getMe().then((me) => me && setUser(me)).catch(() => { });
+    }, [setUser]);
 
     useEffect(() => {
         if (!searchParams.get("framework")) { navigate("/dashboard"); return; }
@@ -96,6 +104,12 @@ export default function UploadPage() {
                     </div>
                 </div>
             </div>
+
+            {user?.email_verified === false && (
+                <div className="error-banner">
+                    <span>Verify your email before uploading. <ResendVerification /></span>
+                </div>
+            )}
 
             {/* Drop zone — visual feedback wired to dragActive state */}
             <div

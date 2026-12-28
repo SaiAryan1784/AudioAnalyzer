@@ -8,6 +8,8 @@ Accepts a framework_id to route the LLM analysis through the correct framework p
 """
 
 import asyncio
+import glob
+import logging
 import os
 import re
 import subprocess
@@ -16,15 +18,25 @@ from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 
 import assemblyai as aai
+from sqlalchemy import select
 
 from app.analysis import analyze_with_retry
 from app.config import settings
 from app.database import async_session
 from app.frameworks import FRAMEWORKS
 from app.jobs import INTERRUPTED, JobStopped, fail_job, set_status, tracked
-from app.models import Analysis, DimensionScore
+from app.models import Analysis, DimensionScore, Job
 
 aai.settings.api_key = settings.ASSEMBLYAI_API_KEY
+logger = logging.getLogger(__name__)
+
+
+def remove_temp_audio(job_id) -> None:
+    """Remove any audio for a job that is still on disk."""
+    for path in glob.glob(f"/tmp/{job_id}_raw.*") + [f"/tmp/{job_id}.mp3"]:
+        if os.path.exists(path):
+            os.remove(path)
+
 
 # ffmpeg and the AssemblyAI SDK block their thread, so they run off the event loop.
 # A separate pool keeps long transcriptions from starving the default one, which
@@ -121,6 +133,13 @@ def transcribe_and_diarize(audio_path: str, speakers_expected: int = 2) -> list[
             "speaker": utterance.speaker,
             "text": utterance.text,
         })
+
+    # AssemblyAI would otherwise keep the transcript; deleting it also deletes the
+    # uploaded audio. Best effort: a failure here must not lose the analysis.
+    try:
+        aai.Transcript.delete_by_id(transcript.id)
+    except Exception:
+        logger.exception("Could not delete AssemblyAI transcript %s", transcript.id)
 
     # Delete temp file — no longer needed
     if os.path.exists(audio_path):
@@ -226,6 +245,14 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
             # Step 3: Persist analysis to database
             await set_status(jid, "saving", db)
 
+            # Locked until the final commit, so a delete cannot slip in between.
+            status = (await db.execute(
+                select(Job.status).where(Job.id == jid).with_for_update()
+            )).scalar_one_or_none()
+            if status is None or status == "deleted":
+                await db.rollback()
+                return
+
             analysis = Analysis(
                 job_id=jid,
                 user_id=uid,
@@ -257,7 +284,7 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
             await set_status(jid, "complete", db)
 
         except JobStopped:
-            return  # cancelled by the user; leave the status as it is
+            return  # deleted or already failed; leave the status as it is
 
         except asyncio.CancelledError:
             await fail_job(jid, INTERRUPTED)

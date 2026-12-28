@@ -7,8 +7,8 @@ A job runs inside the web process, so a restart kills it. Its audio lives in
   - a running job bumps `updated_at` every HEARTBEAT_SECONDS;
   - an unfinished job that has not been bumped for STALE_AFTER is marked failed
     (at startup, and whenever its owner's jobs are read);
-  - "complete" and "failed" are final, so a pipeline that is still running
-    cannot overwrite a cancellation.
+  - "complete", "failed" and "deleted" are final, so a pipeline that is still
+    running cannot overwrite them.
 """
 
 import asyncio
@@ -25,7 +25,7 @@ from app.models import Job
 
 logger = logging.getLogger(__name__)
 
-FINISHED = ("complete", "failed")
+FINISHED = ("complete", "failed", "deleted")
 INTERRUPTED = "Processing was interrupted by a server restart. Please upload the recording again."
 HEARTBEAT_SECONDS = 15
 STALE_AFTER = timedelta(minutes=2)
@@ -35,7 +35,7 @@ running: set[asyncio.Task] = set()
 
 
 class JobStopped(Exception):
-    """The job was cancelled, deleted or marked failed while being processed."""
+    """The job was deleted or marked failed while being processed."""
 
 
 async def set_status(

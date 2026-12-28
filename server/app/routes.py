@@ -15,6 +15,7 @@ from sqlalchemy.orm import selectinload
 from app.auth import get_current_user
 from app.database import get_db
 from app.frameworks import FRAMEWORKS
+from app.jobs import fail_stale_jobs
 from app.models import Analysis, DimensionScore, Job, User
 from app.pipeline import run_pipeline
 from app.rate_limit import check_rate_limit, get_quota_status
@@ -74,6 +75,9 @@ async def start_analysis(
             f"Unknown framework '{framework_id}'. Available: {list(FRAMEWORKS.keys())}"
         )
 
+    # Abandoned jobs must not count against the limit
+    await fail_stale_jobs(db, current_user.id)
+
     # Rate limit check — runs BEFORE any processing (admins bypass)
     await check_rate_limit(current_user, db)
 
@@ -126,6 +130,7 @@ async def get_status(
     db: AsyncSession = Depends(get_db),
 ):
     """Poll for the status of an analysis job."""
+    await fail_stale_jobs(db, current_user.id)
     result = await db.execute(
         select(Job).where(
             Job.id == uuid.UUID(job_id),
@@ -273,5 +278,6 @@ async def quota(
     db: AsyncSession = Depends(get_db),
 ):
     """Get the user's current analysis quota."""
+    await fail_stale_jobs(db, current_user.id)
     status = await get_quota_status(current_user, db)
     return QuotaResponse(**status)

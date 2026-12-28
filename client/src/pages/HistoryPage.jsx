@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { Link } from "react-router-dom";
 import { getHistory, getFrameworks } from "../api";
+import DeleteAnalysisButton from "../components/DeleteAnalysisButton";
 
 // Covers existing + new frameworks
 const FRAMEWORK_ICONS = {
@@ -131,6 +132,14 @@ export default function HistoryPage() {
             .catch(() => { })
             .finally(() => setLoading(false));
     }, []);
+
+    const handleDeleted = (id) => {
+        const remaining = analyses.filter((a) => a.id !== id);
+        setAnalyses(remaining);
+        setSelected(sortAnalyses(remaining, sortBy)[0] || null);
+        // Don't leave the list filtered to a framework that has nothing left.
+        if (!remaining.some((a) => a.framework_id === filterFw)) setFilterFw("all");
+    };
 
     if (loading) return <div className="page-loader"><div className="spinner" /></div>;
 
@@ -298,7 +307,14 @@ export default function HistoryPage() {
                         )}
 
                         <div className="detail-card">
-                            <h3>Summary</h3>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <h3>Summary</h3>
+                                <DeleteAnalysisButton
+                                    key={selected.id}
+                                    jobId={selected.job_id}
+                                    onDeleted={() => handleDeleted(selected.id)}
+                                />
+                            </div>
                             <p>{selected.summary}</p>
                             <div className="detail-stats">
                                 <div className="stat">

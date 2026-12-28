@@ -8,15 +8,15 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_verified_user
 from app.database import get_db
 from app.frameworks import FRAMEWORKS
 from app.models import Analysis, DimensionScore, Job, User
-from app.pipeline import run_pipeline
+from app.pipeline import remove_temp_audio, run_pipeline
 from app.rate_limit import check_rate_limit, get_quota_status
 from app.schemas import (
     AnalysisResponse,
@@ -63,7 +63,7 @@ async def start_analysis(
     file: UploadFile,
     background_tasks: BackgroundTasks,
     framework_id: str = Form("rosenshine"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Upload audio and start a background analysis job with the selected framework."""
@@ -130,6 +130,7 @@ async def get_status(
         select(Job).where(
             Job.id == uuid.UUID(job_id),
             Job.user_id == current_user.id,
+            Job.status != "deleted",
         )
     )
     job = result.scalar_one_or_none()
@@ -189,6 +190,7 @@ async def get_results(
         select(Job).where(
             Job.id == uuid.UUID(job_id),
             Job.user_id == current_user.id,
+            Job.status != "deleted",
         )
     )
     job = job_result.scalar_one_or_none()
@@ -217,30 +219,51 @@ async def get_results(
 # ─── Cancel / delete job ─────────────────────────────────────────────────────────
 
 @router.delete("/jobs/{job_id}", status_code=204)
-async def cancel_job(
+async def delete_job(
     job_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Cancel an in-progress job or delete a completed/failed job record."""
+    """
+    Delete a finished analysis, or cancel a job that is still running.
+
+    The job row stays behind as an empty "deleted" marker so that deleting does
+    not hand the upload back to the rate limit. Failed jobs never counted
+    against it, so their rows are removed outright.
+    """
+    # Lock the row so a running pipeline cannot save results while we delete.
     result = await db.execute(
-        select(Job).where(
+        select(Job)
+        .where(
             Job.id == uuid.UUID(job_id),
             Job.user_id == current_user.id,
+            Job.status != "deleted",
         )
+        .with_for_update()
     )
     job = result.scalar_one_or_none()
     if not job:
         raise HTTPException(404, "Job not found")
 
-    # Mark as failed so any running pipeline step exits gracefully
-    if job.status not in ("complete", "failed"):
-        job.status = "failed"
-        job.error  = "Cancelled by user"
-        await db.commit()
+    analysis_result = await db.execute(
+        select(Analysis)
+        .where(Analysis.job_id == job.id)
+        .options(selectinload(Analysis.dimension_scores))
+    )
+    analysis = analysis_result.scalar_one_or_none()
+    if analysis:
+        await db.delete(analysis)
+        await db.flush()
+
+    if job.status == "failed":
+        await db.execute(delete(Job).where(Job.id == job.id))
     else:
-        await db.delete(job)
-        await db.commit()
+        job.status = "deleted"
+        job.filename = None
+        job.error = None
+    await db.commit()
+
+    remove_temp_audio(job.id)
 
 
 # ─── History ─────────────────────────────────────────────────────────────────────

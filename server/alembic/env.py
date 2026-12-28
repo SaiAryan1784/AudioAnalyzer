@@ -23,7 +23,8 @@ from app.models import Base
 config = context.config
 
 # Override the URL from alembic.ini with the actual DATABASE_URL
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Migrations run synchronously, so drop the async driver if the URL names one.
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("+asyncpg", ""))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

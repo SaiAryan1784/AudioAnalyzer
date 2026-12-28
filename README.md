@@ -108,6 +108,16 @@ uvicorn app.main:app --reload
 # API running at http://localhost:8000
 ```
 
+### Tests
+
+Needs a running PostgreSQL server. The tests create and drop their own scratch databases.
+
+```bash
+cd server
+pip install -r requirements-dev.txt
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest
+```
+
 ### Frontend
 
 ```bash
@@ -194,7 +204,7 @@ AudioAnalyzer/
 
 ## Auth
 
-- Email/password with email verification
+- Email/password with email verification (required before uploading)
 - Google Sign-In (OAuth2)
 - JWT access tokens (15 min) + refresh tokens (7 days)
 - Password reset via email (Resend)

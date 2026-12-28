@@ -227,6 +227,15 @@ export async function verifyEmail(token) {
     return res.json();
 }
 
+export async function resendVerification() {
+    const res = await apiFetch("/auth/resend-verification", { method: "POST" });
+    if (!res.ok) {
+        const err = await res.json();
+        throw new Error(_parseError(err, "Could not send the email"));
+    }
+    return res.json();
+}
+
 // ── Onboarding ──────────────────────────────────────────────────────────────────
 
 export async function completeOnboarding() {
@@ -237,9 +246,10 @@ export async function completeOnboarding() {
 
 // ── Job management ──────────────────────────────────────────────────────────────
 
-export async function cancelJob(jobId) {
+export async function deleteJob(jobId) {
     const res = await apiFetch(`/jobs/${jobId}`, { method: "DELETE" });
-    if (!res.ok) throw new Error("Failed to cancel job");
+    // 404 means it is already gone, which is what the caller wanted.
+    if (!res.ok && res.status !== 404) throw new Error("Failed to delete. Please try again.");
 }
 
 export { refreshToken as tryRefresh };

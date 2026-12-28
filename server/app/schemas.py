@@ -72,6 +72,12 @@ class DimensionScore(BaseModel):
             raise ValueError("Score must be between 0.0 and 1.0")
         return round(v, 2)
 
+    @field_validator("evidence")
+    @classmethod
+    def drop_blank_quotes(cls, v: list[EvidenceItem]) -> list[EvidenceItem]:
+        # With nothing to quote, the model sends an entry with an empty "text".
+        return [item for item in v if any(ch.isalnum() for ch in item.text)]
+
 
 class FullAnalysis(BaseModel):
     """Complete analysis result returned by the LLM."""

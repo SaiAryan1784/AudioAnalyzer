@@ -17,6 +17,9 @@ class Settings:
     # ── External APIs ───────────────────────────────────────────────────
     ASSEMBLYAI_API_KEY: str = os.environ.get("ASSEMBLYAI_API_KEY", "")
     GROQ_API_KEY: str = os.environ.get("GROQ_API_KEY", "")
+    # Must support strict structured outputs: https://console.groq.com/docs/structured-outputs
+    GROQ_MODEL: str = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
+    GROQ_MAX_COMPLETION_TOKENS: int = int(os.environ.get("GROQ_MAX_COMPLETION_TOKENS") or 6000)
 
     # ── Auth ────────────────────────────────────────────────────────────
     SECRET_KEY: str = os.environ.get("SECRET_KEY", "change-me-in-production")

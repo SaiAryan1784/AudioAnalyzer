@@ -7,23 +7,24 @@ immediately after transcription. Only text results are persisted to the database
 Accepts a framework_id to route the LLM analysis through the correct framework prompt.
 """
 
+import asyncio
 import glob
 import logging
 import os
 import re
 import subprocess
 import uuid
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 
 import assemblyai as aai
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.analysis import analyze_with_retry
 from app.config import settings
 from app.database import async_session
 from app.frameworks import FRAMEWORKS
+from app.jobs import INTERRUPTED, JobStopped, fail_job, set_status, tracked
 from app.models import Analysis, DimensionScore, Job
 
 aai.settings.api_key = settings.ASSEMBLYAI_API_KEY
@@ -35,6 +36,16 @@ def remove_temp_audio(job_id) -> None:
     for path in glob.glob(f"/tmp/{job_id}_raw.*") + [f"/tmp/{job_id}.mp3"]:
         if os.path.exists(path):
             os.remove(path)
+
+
+# ffmpeg and the AssemblyAI SDK block their thread, so they run off the event loop.
+# A separate pool keeps long transcriptions from starving the default one, which
+# asyncio also needs for DNS lookups.
+_blocking = ThreadPoolExecutor(max_workers=4, thread_name_prefix="pipeline")
+
+
+async def _off_loop(func, *args):
+    return await asyncio.get_running_loop().run_in_executor(_blocking, func, *args)
 
 
 # ─── ffmpeg preprocessing ───────────────────────────────────────────────────────
@@ -200,22 +211,6 @@ def reconcile_evidence_timestamps(result, segments: list[dict]):
     return result
 
 
-# ─── Job status helper ───────────────────────────────────────────────────────────
-
-async def _update_status(
-    job_id: uuid.UUID, status: str, db: AsyncSession, error: str | None = None
-):
-    """Update the job status in the database."""
-    values = {"status": status, "updated_at": datetime.utcnow()}
-    if error:
-        values["error"] = error
-    # A job the user deleted stays deleted, whatever the pipeline does next.
-    await db.execute(
-        update(Job).where(Job.id == job_id, Job.status != "deleted").values(**values)
-    )
-    await db.commit()
-
-
 # ─── Full pipeline ───────────────────────────────────────────────────────────────
 
 async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: str = "rosenshine"):
@@ -230,23 +225,25 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
     # Resolve framework (validated in route before task is enqueued)
     framework = FRAMEWORKS.get(framework_id) or FRAMEWORKS["rosenshine"]
 
-    async with async_session() as db:
+    async with tracked(jid), async_session() as db:
         try:
             # Step 0: Validate + compress with ffmpeg
-            await _update_status(jid, "preprocessing", db)
-            meta = validate_and_compress(raw_path, compressed_path)
+            await set_status(jid, "preprocessing", db)
+            meta = await _off_loop(validate_and_compress, raw_path, compressed_path)
 
             # Step 1: Stream to AssemblyAI
-            await _update_status(jid, "transcribing", db)
-            segments = transcribe_and_diarize(compressed_path, framework.speakers_expected)
+            await set_status(jid, "transcribing", db)
+            segments = await _off_loop(
+                transcribe_and_diarize, compressed_path, framework.speakers_expected
+            )
 
             # Step 2: LLM analysis with the selected framework
-            await _update_status(jid, "analyzing", db)
+            await set_status(jid, "analyzing", db)
             result = await analyze_with_retry(segments, framework)
             result = reconcile_evidence_timestamps(result, segments)
 
             # Step 3: Persist analysis to database
-            await _update_status(jid, "saving", db)
+            await set_status(jid, "saving", db)
 
             # Locked until the final commit, so a delete cannot slip in between.
             status = (await db.execute(
@@ -284,11 +281,18 @@ async def run_pipeline(job_id: str, raw_path: str, user_id: str, framework_id: s
                     )
                 )
 
-            await _update_status(jid, "complete", db)
+            await set_status(jid, "complete", db)
+
+        except JobStopped:
+            return  # deleted or already failed; leave the status as it is
+
+        except asyncio.CancelledError:
+            await fail_job(jid, INTERRUPTED)
+            raise
 
         except Exception as e:
             await db.rollback()
-            await _update_status(jid, "failed", db, error=str(e))
+            await fail_job(jid, str(e))
             raise
 
         finally:

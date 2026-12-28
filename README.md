@@ -163,8 +163,10 @@ FRONTEND_URL=https://audio-analyzer-beta.vercel.app
 
 ```
 pip install -r requirements.txt && alembic upgrade head
-uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --timeout-graceful-shutdown 20
 ```
+
+Jobs run inside the web process. A job interrupted by a restart or redeploy is marked failed (see `server/app/jobs.py`) and does not count against the rate limit.
 
 `GET /health` is the UptimeRobot ping target to prevent the service sleeping.
 

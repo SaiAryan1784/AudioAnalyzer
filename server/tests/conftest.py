@@ -6,6 +6,7 @@ Tests run against a real PostgreSQL server, never the app's DATABASE_URL.
 Each run creates its own scratch databases on that server and drops them afterwards.
 """
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -81,3 +82,25 @@ def app_database():
         yield
     finally:
         _admin(f'DROP DATABASE "{APP_DB_NAME}" WITH (FORCE)')
+
+
+@pytest.fixture
+def run(app_database):
+    """Run a coroutine on its own event loop, against an emptied app database."""
+    from sqlalchemy import text
+
+    from app.database import engine
+
+    def _run(coro_fn):
+        async def main():
+            await engine.dispose(close=False)  # drop connections from another loop
+            async with engine.begin() as conn:
+                await conn.execute(text("TRUNCATE users CASCADE"))
+            try:
+                return await coro_fn()
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(main())
+
+    return _run

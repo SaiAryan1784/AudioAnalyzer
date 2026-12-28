@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 import app.email
+import app.jobs as jobs
 import app.pipeline as pipeline
 import app.routes as routes
 from app.database import async_session, engine
@@ -268,11 +269,11 @@ async def _on_fresh_pool(fn, client):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     own = create_async_engine(str(engine.url.render_as_string(hide_password=False)))
     original = pipeline.async_session
-    pipeline.async_session = async_sessionmaker(own, expire_on_commit=False)
+    pipeline.async_session = jobs.async_session = async_sessionmaker(own, expire_on_commit=False)
     try:
         await fn()
     finally:
-        pipeline.async_session = original
+        pipeline.async_session = jobs.async_session = original
         await own.dispose()
 
 

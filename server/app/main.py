@@ -2,11 +2,13 @@
 FastAPI application entry point.
 
 - CORS middleware for frontend
-- Lifespan hook to create tables on startup
+- Lifespan hook to clean up jobs interrupted by a restart
 - Health endpoint for UptimeRobot
 - Auth and analysis route registration
 """
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,14 +16,23 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import router as auth_router
 from app.config import settings
-from app.database import engine
-from app.models import Base
+from app.database import async_session
+from app.jobs import fail_stale_jobs, running
 from app.routes import router as api_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        async with async_session() as db:
+            await fail_stale_jobs(db)
+    except Exception:
+        # Not worth refusing to start; reading a job's status repeats the check.
+        logging.getLogger(__name__).warning("Stale job cleanup failed", exc_info=True)
     yield
+    # Jobs cancelled by the shutdown timeout still have to record their failure.
+    if running:
+        await asyncio.wait(running, timeout=5)
 
 
 app = FastAPI(

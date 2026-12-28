@@ -56,7 +56,7 @@ class Job(Base):
     )
     status: Mapped[str] = mapped_column(
         String, default="pending"
-    )  # pending | preprocessing | transcribing | diarizing | analyzing | saving | complete | failed
+    )  # pending | preprocessing | transcribing | diarizing | analyzing | saving | complete | failed | deleted
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     filename: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
